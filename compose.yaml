@@ -1,0 +1,29 @@
+services:
+  qnetd:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: local/qnetd:debian-bookworm
+    container_name: qnetd
+    restart: unless-stopped
+    ports:
+      - "${QNETD_PORT:-5403}:5403/tcp"
+      - "22:22/tcp"
+    volumes:
+      - ./data/qnetd:/etc/corosync/qnetd
+      - ./data/ssh:/data/ssh
+    read_only: true
+    tmpfs:
+      - /run:rw,noexec,nosuid,size=16m
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
