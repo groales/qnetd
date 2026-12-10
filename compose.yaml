@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: local/qnetd:debian-bookworm
+    image: local/qnetd:debian-trixie
     container_name: qnetd
     restart: unless-stopped
     ports:

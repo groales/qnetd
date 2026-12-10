@@ -4,18 +4,18 @@
 
 Este proyecto construye una imagen local de `corosync-qnetd`, el servicio externo de arbitraje de Corosync QDevice para clústeres Proxmox VE. QNetd se ejecuta en un contenedor Debian, requiere certificados TLS y conserva su autoridad certificadora, base NSS y claves de host SSH en `data/`.
 
-No existe una imagen oficial de QNetd para este proyecto: la imagen se construye desde el Dockerfile usando el paquete mantenido por Debian. La comunicación QDevice usa TLS obligatorio; el puerto SSH se ofrece para que `pvecm qdevice setup` pueda ejecutar el aprovisionamiento oficial.
+No existe una imagen oficial de QNetd para este proyecto: la imagen se construye desde el Dockerfile usando el paquete mantenido por Debian Trixie. La comunicación QDevice usa TLS obligatorio; el puerto SSH se ofrece para que `pvecm qdevice setup` pueda ejecutar el aprovisionamiento oficial.
 
 ## Documentación oficial y decisiones
 
 - [Proxmox VE: QDevice y configuración QNetd](https://pve.proxmox.com/pve-docs/chapter-pvecm.html#_qdevice_technical_overview)
-- [Paquete Debian corosync-qnetd](https://packages.debian.org/bookworm/corosync-qnetd)
+- [Paquete Debian Trixie corosync-qnetd](https://packages.debian.org/trixie/corosync-qnetd)
 - [Código fuente de Corosync QDevice/QNetd](https://github.com/corosync/corosync-qdevice)
-- [Manual de corosync-qnetd](https://manpages.debian.org/bookworm/corosync-qnetd/corosync-qnetd.8.en.html)
-- [Manual de corosync-qnetd-certutil](https://manpages.debian.org/bookworm/corosync-qnetd/corosync-qnetd-certutil.8.en.html)
+- [Manual Trixie de corosync-qnetd](https://manpages.debian.org/trixie/corosync-qnetd/corosync-qnetd.8.en.html)
+- [Manual Trixie de corosync-qnetd-certutil](https://manpages.debian.org/trixie/corosync-qnetd/corosync-qnetd-certutil.8.en.html)
 - [Referencia de Docker Compose](https://docs.docker.com/reference/compose-file/)
 
-Decisiones de configuración: se usa `debian:bookworm-slim` y el paquete Debian `corosync-qnetd`; el proceso QNetd se ejecuta como usuario sin privilegios y exige TLS con certificados de cliente. El socket IPC y el PID de QNetd se reubican en `/tmp/corosync-qnetd` para funcionar con la raíz de solo lectura y capacidades mínimas. En el primer arranque se inicializa la base NSS y se generan claves SSH de host si faltan. El acceso SSH de root acepta únicamente claves públicas, necesarias para el procedimiento automatizado de Proxmox; no se habilita autenticación por contraseña. Los certificados, claves SSH y autorizaciones se guardan bajo `data/` y no se incluyen en Git.
+Decisiones de configuración: se usa `debian:trixie-slim` para aproximar el entorno Debian 13 de Proxmox VE 9.3 y se instala el paquete Debian `corosync-qnetd`; el proceso QNetd se ejecuta como usuario sin privilegios y exige TLS con certificados de cliente. El socket IPC y el PID de QNetd se reubican en `/tmp/corosync-qnetd` para funcionar con la raíz de solo lectura y capacidades mínimas. En el primer arranque se inicializa la base NSS y se generan claves SSH de host si faltan. El acceso SSH de root acepta únicamente claves públicas, necesarias para el procedimiento automatizado de Proxmox; no se habilita autenticación por contraseña. Los certificados, claves SSH y autorizaciones se guardan bajo `data/` y no se incluyen en Git.
 
 QNetd se recomienda principalmente para clústeres con un número par de nodos, especialmente clústeres de dos nodos. Proxmox advierte que los clústeres con número impar pueden tener implicaciones de disponibilidad. Sitúa este arbitraje en un equipo independiente del clúster cuando sea posible.
 
