@@ -1,36 +1,50 @@
 #!/bin/sh
+
 set -eu
 
 QNETD_DIR=/etc/corosync/qnetd
-SSH_DATA_DIR=/data/ssh
 
-mkdir -p "$QNETD_DIR" "$SSH_DATA_DIR" /run/sshd /tmp/corosync-qnetd
-chown qnetd:qnetd /tmp/corosync-qnetd
-chown -R qnetd:qnetd "$QNETD_DIR"
-chmod 0700 "$QNETD_DIR"
-chown root:root "$SSH_DATA_DIR"
-chmod 0700 "$SSH_DATA_DIR"
+mkdir -p /run/sshd /root/.ssh "$QNETD_DIR"
 
-if [ ! -e "$SSH_DATA_DIR/authorized_keys" ]; then
-    install -o root -g root -m 0600 /dev/null "$SSH_DATA_DIR/authorized_keys"
+chmod 700 /root/.ssh
+
+touch /root/.ssh/authorized_keys
+chmod 600 /root/.ssh/authorized_keys
+
+# Generar claves SSH persistentes
+if [ ! -f /root/.ssh/ssh_host_ed25519_key ]; then
+    ssh-keygen -q -t ed25519 -N "" \
+        -f /root/.ssh/ssh_host_ed25519_key
 fi
-chown root:root "$SSH_DATA_DIR/authorized_keys"
-chmod 0600 "$SSH_DATA_DIR/authorized_keys"
 
-if [ ! -s "$SSH_DATA_DIR/ssh_host_ed25519_key" ]; then
-    ssh-keygen -q -t ed25519 -N '' -f "$SSH_DATA_DIR/ssh_host_ed25519_key"
-fi
-chown root:root "$SSH_DATA_DIR"/ssh_host_*_key "$SSH_DATA_DIR"/ssh_host_*_key.pub
-chmod 0600 "$SSH_DATA_DIR"/ssh_host_*_key
-chmod 0644 "$SSH_DATA_DIR"/ssh_host_*_key.pub
+# Configurar SSH
+cat > /etc/ssh/sshd_config <<EOF
+Port 22
+HostKey /root/.ssh/ssh_host_ed25519_key
+PermitRootLogin prohibit-password
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthorizedKeysFile .ssh/authorized_keys
+Subsystem sftp internal-sftp
+EOF
 
-if [ ! -f "$QNETD_DIR/nssdb/cert9.db" ] && [ ! -f "$QNETD_DIR/nssdb/cert8.db" ]; then
+# Inicializar la base de datos NSS
+if [ ! -f "$QNETD_DIR/nssdb/cert9.db" ]; then
     corosync-qnetd-certutil -i
 fi
 
-# The NSS database is state, not a read-only image default: never overwrite it.
-chown -R qnetd:qnetd "$QNETD_DIR"
-chmod 0700 "$QNETD_DIR" "$QNETD_DIR/nssdb"
+chown -R coroqnetd:coroqnetd "$QNETD_DIR"
+chmod 0711 "$QNETD_DIR"
+chmod 0700 "$QNETD_DIR/nssdb"
 
-/usr/sbin/sshd -D -e &
-exec runuser -u qnetd -- corosync-qnetd -4 -f -s required -c on -S lock_file=/tmp/corosync-qnetd/corosync-qnetd.pid,local_socket_file=/tmp/corosync-qnetd/corosync-qnetd.sock
+install -d -o coroqnetd -g coroqnetd -m 0770 \
+    /run/corosync-qnetd
+
+# Arrancar SSH
+/usr/sbin/sshd
+
+# Debian Trixie acepta "req" para exigir TLS y certificado de cliente.
+# Arrancar QNetd en primer plano.
+exec runuser -u coroqnetd -- \
+    corosync-qnetd -f -s req -c on
